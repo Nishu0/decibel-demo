@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:docs.decibel.trade)",
+      "WebFetch(domain:docs.twitterapi.io)",
+      "WebFetch(domain:api.decibel.trade)",
+      "Bash(bun add:*)",
+      "Bash(bunx tsc:*)"
+    ]
+  }
+}

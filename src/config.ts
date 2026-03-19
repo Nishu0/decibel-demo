@@ -17,6 +17,12 @@ export const config = {
   twitter: {
     apiKey: process.env.TWITTER_API_KEY!,
   },
+  openRouter: {
+    apiKey: process.env.OPENROUTER_API_KEY!,
+    model: process.env.OPENROUTER_MODEL ?? "anthropic/claude-3.5-haiku",
+    siteUrl: process.env.SITE_URL ?? "https://decibel-bot.local",
+    siteName: process.env.SITE_NAME ?? "Decibel Trading Bot",
+  },
   port: Number(process.env.PORT ?? 3000),
 };
 

@@ -80,7 +80,15 @@ export function createBot() {
 
     try {
       const traderTweets = await fetchAllTraderTweets(TRACKED_TRADERS);
-      const traderSentiments = traderTweets.map(analyzeTraderSentiment);
+
+      await ctx.telegram.editMessageText(
+        ctx.chat!.id, msg.message_id, undefined,
+        `⏳ Analysing sentiment with AI for ${traderTweets.length} traders...`
+      );
+
+      const traderSentiments = await Promise.all(
+        traderTweets.map(analyzeTraderSentiment)
+      );
 
       // Per-trader summary
       const traderLines = traderSentiments.map((ts) => {
@@ -89,8 +97,8 @@ export function createBot() {
         }
         return (
           `${sentimentEmoji(ts.overallSentiment)} *${ts.traderName}* (@${ts.userName})\n` +
-          `  ${ts.overallSentiment} (score: ${ts.score > 0 ? "+" : ""}${ts.score}) ` +
-          `🟢${ts.bullishCount} 🔴${ts.bearishCount} ⚪${ts.neutralCount}`
+          `  ${ts.overallSentiment} (score: ${ts.score > 0 ? "+" : ""}${ts.score})\n` +
+          `  _${ts.reasoning}_`
         );
       });
 
@@ -100,7 +108,8 @@ export function createBot() {
         return (
           `${sentimentEmoji(ms.overallSentiment)} *${ms.market}*: ${ms.overallSentiment} (score: ${ms.score > 0 ? "+" : ""}${ms.score})\n` +
           `  Bulls: ${ms.bullishTraders.join(", ") || "None"}\n` +
-          `  Bears: ${ms.bearishTraders.join(", ") || "None"}`
+          `  Bears: ${ms.bearishTraders.join(", ") || "None"}\n` +
+          `  _${ms.reasoning}_`
         );
       });
 

@@ -19,18 +19,31 @@ export interface TraderTweets {
 
 export async function fetchUserLastTweets(
   userName: string,
-  count = 10
+  count = 5
 ): Promise<Tweet[]> {
+  console.log(`[twitter] fetching tweets for @${userName}`);
   const res = await axios.get("https://api.twitterapi.io/twitter/user/last_tweets", {
     headers: { "X-API-Key": config.twitter.apiKey },
     params: { userName, cursor: "" },
   });
 
+  console.log(`[twitter] @${userName} raw response:`, JSON.stringify(res.data).slice(0, 600));
+
   if (res.data.status !== "success") {
     throw new Error(res.data.message ?? "Twitter API error");
   }
 
-  const tweets: Tweet[] = (res.data.tweets ?? []).slice(0, count).map((t: any) => ({
+  // Handle different possible response shapes
+  const rawTweets: any[] =
+    res.data.tweets ??
+    res.data.data?.tweets ??
+    res.data.data ??
+    res.data.timeline ??
+    [];
+
+  console.log(`[twitter] @${userName} resolved tweets array length=${rawTweets.length}`);
+
+  const tweets: Tweet[] = rawTweets.slice(0, count).map((t: any) => ({
     id: t.id ?? t.tweet_id,
     text: t.text ?? t.full_text,
     createdAt: t.createdAt ?? t.created_at,
@@ -47,7 +60,7 @@ export async function fetchAllTraderTweets(
 ): Promise<TraderTweets[]> {
   const results = await Promise.allSettled(
     traders.map(async (trader) => {
-      const tweets = await fetchUserLastTweets(trader.userName, 10);
+      const tweets = await fetchUserLastTweets(trader.userName, 5);
       return { traderName: trader.name, userName: trader.userName, tweets };
     })
   );

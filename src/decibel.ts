@@ -40,25 +40,42 @@ export interface MarketPrice {
   open_interest: string;
 }
 
+function toArray<T>(data: any): T[] {
+  if (Array.isArray(data)) return data;
+  // Common envelope shapes: { markets: [] }, { prices: [] }, { data: [] }
+  const inner = data?.markets ?? data?.prices ?? data?.data ?? data?.results;
+  if (Array.isArray(inner)) return inner;
+  console.error("[decibel] unexpected response shape:", JSON.stringify(data).slice(0, 300));
+  return [];
+}
+
 export async function fetchMarkets(): Promise<MarketConfig[]> {
-  const res = await restClient.get<MarketConfig[]>("/markets");
-  return res.data;
+  console.log("[decibel] GET /markets");
+  const res = await restClient.get("/markets");
+  console.log("[decibel] /markets raw response:", JSON.stringify(res.data).slice(0, 500));
+  return toArray<MarketConfig>(res.data);
 }
 
 export async function fetchPrices(): Promise<MarketPrice[]> {
-  const res = await restClient.get<MarketPrice[]>("/prices");
-  return res.data;
+  console.log("[decibel] GET /prices");
+  const res = await restClient.get("/prices");
+  console.log("[decibel] /prices raw response:", JSON.stringify(res.data).slice(0, 500));
+  return toArray<MarketPrice>(res.data);
 }
 
 export async function getTargetMarkets() {
   const [markets, prices] = await Promise.all([fetchMarkets(), fetchPrices()]);
 
+  console.log(`[decibel] markets count=${markets.length}, prices count=${prices.length}`);
+  if (markets.length > 0) console.log("[decibel] first market sample:", JSON.stringify(markets[0]));
+  if (prices.length > 0) console.log("[decibel] first price sample:", JSON.stringify(prices[0]));
+
   return MARKETS.map((symbol) => {
     const mkt = markets.find((m) =>
-      m.market_name.toUpperCase().includes(symbol.toUpperCase())
+      m?.market_name?.toUpperCase().includes(symbol.toUpperCase())
     );
     const price = prices.find((p) =>
-      p.market_name.toUpperCase().includes(symbol.toUpperCase())
+      p?.market_name?.toUpperCase().includes(symbol.toUpperCase())
     );
     return { symbol, market: mkt ?? null, price: price ?? null };
   });
@@ -109,6 +126,8 @@ export async function placeOrder(params: PlaceOrderParams) {
   const priceChain = BigInt(Math.round(params.price * DECIMALS));
   const sizeChain = BigInt(Math.round(params.size * DECIMALS));
 
+  console.log(`[decibel] placeOrder market=${params.marketName} isBuy=${params.isBuy} price=${priceChain} size=${sizeChain} marketAddr=${marketAddr} subaccount=${subaccountAddr}`);
+
   const transaction = await aptos.transaction.build.simple({
     sender: account.accountAddress,
     data: {
@@ -135,24 +154,31 @@ export async function placeOrder(params: PlaceOrderParams) {
   });
 
   const senderAuthenticator = aptos.transaction.sign({ signer: account, transaction });
+  console.log("[decibel] submitting transaction...");
   const pending = await aptos.transaction.submit.simple({
     transaction,
     senderAuthenticator,
   });
+  console.log(`[decibel] pending tx hash=${pending.hash}`);
   const executed = await aptos.waitForTransaction({ transactionHash: pending.hash });
+  console.log(`[decibel] tx confirmed hash=${(executed as any).hash} success=${(executed as any).success}`);
   return executed;
 }
 
 export async function fetchOpenPositions() {
+  console.log(`[decibel] GET /account_positions address=${config.decibel.subaccountAddr}`);
   const res = await restClient.get("/account_positions", {
     params: { address: config.decibel.subaccountAddr },
   });
-  return res.data;
+  console.log("[decibel] /account_positions raw:", JSON.stringify(res.data).slice(0, 500));
+  return toArray(res.data);
 }
 
 export async function fetchOpenOrders() {
+  console.log(`[decibel] GET /open_orders address=${config.decibel.subaccountAddr}`);
   const res = await restClient.get("/open_orders", {
     params: { address: config.decibel.subaccountAddr },
   });
-  return res.data;
+  console.log("[decibel] /open_orders raw:", JSON.stringify(res.data).slice(0, 500));
+  return toArray(res.data);
 }
